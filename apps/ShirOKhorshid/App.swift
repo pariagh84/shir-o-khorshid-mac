@@ -18,6 +18,8 @@ struct LionHome: View {
     @AppStorage("region") private var region = ""
     @State private var choosing = false
     @State private var sharing = false
+    @State private var options = LionOptions.load()
+    @State private var showOptions = false
     private let look = lionLook
 
     var body: some View {
@@ -30,12 +32,13 @@ struct LionHome: View {
         .background(wash)
         .sheet(isPresented: $choosing) { RegionSheet(tunnel: tunnel, region: $region) { if tunnel.isOn { connect() } }.environment(\.look, look) }
         .sheet(isPresented: $sharing) { ShareSheet(tunnel: tunnel).environment(\.look, look) }
+        .sheet(isPresented: $showOptions) { LionOptionsSheet(tunnel: tunnel, o: $options, reconnect: connect).environment(\.look, look) }
         .onAppear { tunnel.connectNow = connect }
-        .modifier(Shell(tunnel: tunnel, look: look, width: 400, height: 740))
+        .modifier(Shell(tunnel: tunnel, look: look, width: 400, height: 790))
         .preferredColorScheme(.dark)
     }
 
-    private func connect() { tunnel.connect(["mode": "psiphon", "region": region]) }
+    private func connect() { tunnel.connect(["mode": "psiphon", "region": region, "options": options.command]) }
 
     private var wash: some View {
         ZStack {
@@ -55,7 +58,7 @@ struct LionHome: View {
             Group {
                 switch tunnel.state {
                 case .connected: LiveStats(tunnel: tunnel)
-                case .connecting: Text("Trying servers. This can take half a minute")
+                case .connecting: Text(tunnel.progress.isEmpty ? "Trying servers. This can take a few minutes" : tunnel.progress)
                 case .failed: Text(tunnel.detail)
                 case .off: Text("Your Mac is using its normal connection")
                 }
@@ -80,6 +83,7 @@ struct LionHome: View {
                     Text("Change").font(.system(size: 13, weight: .medium)).foregroundStyle(look.accent)
                 }
             }.buttonStyle(RowButton())
+            Tools(tunnel: tunnel, options: $showOptions)
             Choices(tunnel: tunnel, sharing: $sharing)
             ProgressLine(active: tunnel.state == .connecting, color: look.accent, track: look.line)
             Button(tunnel.state == .connected ? "Disconnect" : tunnel.state == .connecting ? "Cancel" : "Connect") { tunnel.isOn ? tunnel.disconnect() : connect() }
